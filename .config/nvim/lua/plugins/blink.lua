@@ -4,6 +4,7 @@ vim.api.nvim_create_autocmd({ "InsertEnter", "CmdlineEnter" }, {
     callback = function()
         vim.cmd.packadd("blink.cmp")
         vim.cmd.packadd("friendly-snippets")
+        vim.cmd.packadd("lazydev.nvim")
 
         local ok, blink = pcall(require, "blink.cmp")
         if not ok then return end
@@ -22,7 +23,10 @@ vim.api.nvim_create_autocmd({ "InsertEnter", "CmdlineEnter" }, {
                 documentation = { auto_show = true },
             },
             sources = {
-                default = { "lazydev", "lsp", "path", "snippets", "buffer" },
+                default = { "lsp", "path", "snippets", "buffer" },
+                per_filetype = {
+                    lua = { inherit_defaults = true, "lazydev" },
+                },
                 providers = {
                     lazydev = { name = "LazyDev", module = "lazydev.integrations.blink", score_offset = 100 },
                 },
