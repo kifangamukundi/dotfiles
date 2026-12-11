@@ -21,17 +21,6 @@ local function ensure_oil()
     return oil
 end
 
--- Workaround for Neovim 0.12/0.13+ filetype matching overriding oil buffers to 'directory'
-vim.api.nvim_create_autocmd("FileType", {
-    group = vim.api.nvim_create_augroup("kifanga-oil-ft", { clear = true }),
-    pattern = "directory",
-    callback = function()
-        if vim.api.nvim_buf_get_name(0):match("^oil://") then
-            vim.bo.filetype = "oil"
-        end
-    end,
-})
-
 -- Load eagerly only if launched with a directory argument (e.g. `nvim .`)
 local argv = vim.fn.argv()
 for _, arg in ipairs(argv) do

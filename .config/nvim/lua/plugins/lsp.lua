@@ -1,35 +1,26 @@
--- Prepend Mason bin dir directly to PATH so LSP binaries work without loading Mason at startup
+-- Prepend Mason bin dir to PATH so LSP binaries resolve immediately before Mason loads
 local mason_bin = vim.fn.stdpath("data") .. "/mason/bin"
 if not (vim.env.PATH or ""):find(mason_bin, 1, true) then
     vim.env.PATH = mason_bin .. ":" .. (vim.env.PATH or "")
 end
 
+-- Core stack: Neovim config (Lua), Go, and Next.js + Biome (native Go TypeScript 7 LSP)
 local servers = {
-    "bashls",
-    "biome",
-    "clangd",
-    "cssls",
-    "gopls",
-    "html",
-    "jsonls",
     "lua_ls",
-    "marksman",
-    "pyright",
-    "rust_analyzer",
     "stylua",
-    "svelte",
-    "tailwindcss",
-    "ts_ls",
+    "gopls",
+    "tsc",
+    "biome",
 }
 
--- Centralized LSP Attach logic
+-- Centralized LSP attach
 vim.api.nvim_create_autocmd("LspAttach", {
     group = vim.api.nvim_create_augroup("kifanga-lsp-attach", { clear = true }),
     callback = function(event)
         local client = vim.lsp.get_client_by_id(event.data.client_id)
         if not client then return end
 
-        -- Safety check: don't attach LSP to huge files (>1MB) to prevent hanging
+        -- Don't attach LSP to huge files (>1MB)
         local file_name = vim.api.nvim_buf_get_name(event.buf)
         local stats = file_name ~= "" and vim.uv.fs_stat(file_name) or nil
         if stats and stats.size > 1048576 then
@@ -76,7 +67,7 @@ vim.api.nvim_create_autocmd("LspAttach", {
     end,
 })
 
--- Native Auto-format on Save (with gopls organizeImports, dedicated formatter preference, and 500ms cap)
+-- Native auto-format on save (stylua for Lua, gopls organizeImports+format for Go, biome for JS/TS/JSON/CSS)
 vim.api.nvim_create_autocmd("BufWritePre", {
     group = vim.api.nvim_create_augroup("kifanga-lsp-format", { clear = true }),
     callback = function(args)
@@ -111,29 +102,19 @@ vim.api.nvim_create_autocmd("BufWritePre", {
             filter = function(client)
                 if has_stylua then return client.name == "stylua" end
                 if has_biome then return client.name == "biome" end
-                return client.name ~= "ts_ls"
+                return true
             end,
         })
     end,
 })
 
--- Lazy native LSP setup: loads lspconfig defs + blink capabilities only when a buffer is opened
+-- Enable native LSP configs when the first buffer opens (0ms on empty startup)
 vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "FileType" }, {
     group = vim.api.nvim_create_augroup("kifanga-lsp-enable", { clear = true }),
     once = true,
-    callback = function()
+    callback = function(ev)
         vim.cmd.packadd("nvim-lspconfig")
         vim.cmd.packadd("blink.cmp")
-
-        vim.lsp.config("ts_ls", {
-            settings = {
-                typescript = {
-                    tsserver = {
-                        maxTsServerMemory = 4096,
-                    },
-                },
-            },
-        })
 
         vim.lsp.config("lua_ls", {
             settings = {
@@ -141,19 +122,6 @@ vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "FileType" }, {
                     completion = { callSnippet = "Replace" },
                     diagnostics = { disable = { "missing-fields" } },
                 },
-            },
-        })
-
-        vim.lsp.config("tailwindcss", {
-            filetypes = {
-                "html",
-                "css",
-                "scss",
-                "javascript",
-                "javascriptreact",
-                "typescript",
-                "typescriptreact",
-                "svelte",
             },
         })
 
@@ -171,46 +139,25 @@ vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "FileType" }, {
             },
             virtual_text = { source = "if_many", spacing = 4, prefix = "●" },
         })
+
+        -- If triggered on a scratch buffer via :set ft=..., dispatch FileType once so LSP attaches
+        if ev.event == "FileType" and vim.bo[ev.buf].filetype ~= "" then
+            vim.api.nvim_exec_autocmds("FileType", { buffer = ev.buf })
+        end
     end,
 })
 
--- Lazy Mason loader: 0ms at startup; only loaded when explicitly managing packages
-local mason_loaded = false
-local mason_stubs = { "Mason", "MasonUpdate", "MasonLog", "LspInstall", "MasonSync" }
-
-local function load_mason(sync_tools)
-    if not mason_loaded then
-        mason_loaded = true
-        for _, cmd in ipairs(mason_stubs) do
-            pcall(vim.api.nvim_del_user_command, cmd)
-        end
-        vim.cmd.packadd("mason.nvim")
-        vim.cmd.packadd("mason-lspconfig.nvim")
-        vim.cmd.packadd("mason-tool-installer.nvim")
-        require("mason").setup({})
-        require("mason-lspconfig").setup({
-            ensure_installed = servers,
-            automatic_enable = false,
-        })
-    end
-    if sync_tools then
-        require("mason-tool-installer").setup({
-            ensure_installed = { "biome", "stylua" },
-        })
-        vim.cmd("MasonToolsInstall")
-    end
-end
-
-for _, cmd in ipairs(mason_stubs) do
-    vim.api.nvim_create_user_command(cmd, function(opts)
-        if cmd == "MasonSync" then
-            load_mason(true)
-            return
-        end
-        load_mason(false)
-        vim.cmd(cmd .. (opts.args ~= "" and (" " .. opts.args) or ""))
-    end, { nargs = "*", desc = "Lazy-load Mason and run :" .. cmd })
-end
+-- Load real Mason cleanly after frame 1 (0ms before UI renders, full native :Mason completion)
+vim.api.nvim_create_autocmd("VimEnter", {
+    group = vim.api.nvim_create_augroup("kifanga-mason", { clear = true }),
+    once = true,
+    callback = function()
+        vim.schedule(function()
+            vim.cmd.packadd("mason.nvim")
+            require("mason").setup({})
+        end)
+    end,
+})
 
 
 

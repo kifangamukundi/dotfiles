@@ -1,6 +1,4 @@
-if vim.loader then
-    vim.loader.enable()
-end
+vim.loader.enable()
 
 -- 1. Core essentials
 require("core.options")
@@ -31,8 +29,6 @@ vim.pack.add({
     { src = "https://github.com/nvim-treesitter/nvim-treesitter-context", name = "nvim-treesitter-context" },
     { src = "https://github.com/neovim/nvim-lspconfig", name = "nvim-lspconfig" },
     { src = "https://github.com/mason-org/mason.nvim", name = "mason.nvim" },
-    { src = "https://github.com/mason-org/mason-lspconfig.nvim", name = "mason-lspconfig.nvim" },
-    { src = "https://github.com/WhoIsSethDaniel/mason-tool-installer.nvim", name = "mason-tool-installer.nvim" },
     { src = "https://github.com/folke/lazydev.nvim", name = "lazydev.nvim" },
     { src = "https://github.com/saghen/blink.cmp", name = "blink.cmp", version = vim.version.range("1.*") },
     { src = "https://github.com/rafamadriz/friendly-snippets", name = "friendly-snippets" },
@@ -45,7 +41,6 @@ vim.pack.add({
     { src = "https://github.com/JoosepAlviste/nvim-ts-context-commentstring", name = "nvim-ts-context-commentstring" },
     { src = "https://github.com/rmagatti/auto-session", name = "auto-session" },
     { src = "https://github.com/chentoast/marks.nvim", name = "marks.nvim" },
-    { src = "https://github.com/plasticboy/vim-markdown", name = "vim-markdown" },
     { src = "https://github.com/iamcco/markdown-preview.nvim", name = "markdown-preview.nvim" },
     { src = "https://github.com/preservim/vim-pencil", name = "vim-pencil" },
     { src = "https://github.com/folke/which-key.nvim", name = "which-key.nvim" },

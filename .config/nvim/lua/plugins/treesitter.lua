@@ -1,13 +1,15 @@
--- Non-bundled parsers (c, diff, lua, markdown, markdown_inline, query, vim, vimdoc ship with Neovim)
+-- Non-bundled parsers for core stack: Go, Next.js/Biome, and dotfiles
+-- (c, diff, lua, markdown, markdown_inline, query, vim, vimdoc ship with Neovim)
 local ensure_installed = {
     "bash",
     "css",
     "gitignore",
     "go",
+    "gomod",
+    "gosum",
     "html",
     "javascript",
     "json",
-    "svelte",
     "tsx",
     "typescript",
     "yaml",
@@ -22,10 +24,7 @@ local function install_missing_parsers()
         end
     end
     if #missing > 0 then
-        local ok_ts, ts = pcall(require, "nvim-treesitter")
-        if ok_ts and type(ts.install) == "function" then
-            ts.install(missing)
-        end
+        require("nvim-treesitter").install(missing)
     end
 end
 
