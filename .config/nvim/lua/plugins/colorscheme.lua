@@ -38,23 +38,19 @@ function ColorMyPencils(color)
     vim.api.nvim_set_hl(0, "ModeMsg", { fg = "#eb6f92", bold = true })
 end
 
-vim.api.nvim_create_autocmd("VimEnter", {
-    callback = function()
-        require("rose-pine").setup({
-            variant = 'moon',
-            styles = {
-                bold = true,
-                italic = false,
-                transparency = true,
-            },
-            highlight_groups = {
-                Comment = { italic = true },
-            },
-            enable = {
-                transparency = true,
-            },
-        })
-        vim.cmd("colorscheme rose-pine")
-        ColorMyPencils()
-    end,
+require("rose-pine").setup({
+    variant = 'moon',
+    styles = {
+        bold = true,
+        italic = false,
+        transparency = true,
+    },
+    highlight_groups = {
+        Comment = { italic = true },
+    },
+    enable = {
+        transparency = true,
+    },
 })
+
+ColorMyPencils()

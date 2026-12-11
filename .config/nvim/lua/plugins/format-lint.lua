@@ -1,9 +1,5 @@
 vim.pack.add({
     {
-        src = "https://github.com/nvimtools/none-ls-extras.nvim",
-        name = "none-ls-extras.nvim",
-    },
-    {
         src = "https://github.com/nvimtools/none-ls.nvim",
         name = "none-ls.nvim",
     },

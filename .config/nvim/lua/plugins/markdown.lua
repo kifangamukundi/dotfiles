@@ -12,15 +12,6 @@ vim.pack.add({
         name = "vim-pencil",
     },
 })
--- Build command for markdown-preview.nvim (run once on VimEnter)
-vim.api.nvim_create_autocmd("VimEnter", {
-    group = vim.api.nvim_create_augroup("kifanga-markdown-preview-build", { clear = true }),
-    once = true,
-    callback = function()
-        -- Use the plugin's built-in install function
-        vim.fn["mkdp#util#install"]()
-    end,
-})
 
 -- Setup autocmd to configure vim-markdown for markdown files
 vim.api.nvim_create_autocmd("FileType", {

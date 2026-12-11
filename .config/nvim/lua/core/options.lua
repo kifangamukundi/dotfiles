@@ -141,3 +141,6 @@ vim.g.loaded_netrw = 1
 vim.g.loaded_netrwPlugin = 1
 vim.g.loaded_nvim_dir_plugin = 1
 
+-- Enable Neovim's native ui2 (non-blocking messages, cmdline highlighting, buffer pager)
+require("vim._core.ui2").enable({})
+

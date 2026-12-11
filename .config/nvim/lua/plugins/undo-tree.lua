@@ -1,9 +1,4 @@
-vim.pack.add({
-    {
-        src = "https://github.com/mbbill/undotree",
-        name = "undotree",
-    },
-})
+vim.cmd.packadd("nvim.undotree")
 
-vim.keymap.set("n", "<leader>u", vim.cmd.UndotreeToggle, { desc = "Toggle Undotree" })
+vim.keymap.set("n", "<leader>u", "<cmd>Undotree<CR>", { desc = "Toggle Undotree" })
 
