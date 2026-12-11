@@ -1,8 +1,3 @@
-vim.pack.add({
-    { src = "https://github.com/nvim-treesitter/nvim-treesitter", name = "nvim-treesitter" },
-    { src = "https://github.com/nvim-treesitter/nvim-treesitter-context", name = "nvim-treesitter-context" },
-})
-
 -- Non-bundled parsers (c, diff, lua, markdown, markdown_inline, query, vim, vimdoc ship with Neovim)
 local ensure_installed = {
     "bash",
@@ -18,10 +13,27 @@ local ensure_installed = {
     "yaml",
 }
 
-local ok_ts, ts = pcall(require, "nvim-treesitter")
-if ok_ts and type(ts.install) == "function" then
-    ts.install(ensure_installed)
+local function install_missing_parsers()
+    local parser_dir = vim.fn.stdpath("data") .. "/site/parser"
+    local missing = {}
+    for _, lang in ipairs(ensure_installed) do
+        if not vim.uv.fs_stat(parser_dir .. "/" .. lang .. ".so") then
+            missing[#missing + 1] = lang
+        end
+    end
+    if #missing > 0 then
+        local ok_ts, ts = pcall(require, "nvim-treesitter")
+        if ok_ts and type(ts.install) == "function" then
+            ts.install(missing)
+        end
+    end
 end
+
+-- Only load nvim-treesitter.install on startup when a parser is actually missing on disk
+install_missing_parsers()
+vim.api.nvim_create_user_command("TSInstallMissing", install_missing_parsers, {
+    desc = "Install missing configured treesitter parsers",
+})
 
 -- Enable native treesitter highlighting and nvim-treesitter indentation when a parser exists
 vim.api.nvim_create_autocmd("FileType", {
@@ -50,14 +62,24 @@ vim.keymap.set("x", "<C-p>", function()
     vim.treesitter.select("child", vim.v.count1)
 end, { desc = "Treesitter: shrink selection to child node" })
 
-require("treesitter-context").setup({
-    enable = true,
-    max_lines = 1,
-    min_window_height = 0,
-    line_numbers = true,
-    multiline_threshold = 20,
-    trim_scope = "outer",
-    mode = "cursor",
-    separator = nil,
-    zindex = 20,
+-- Lazy-load sticky context header right after first buffer renders
+vim.api.nvim_create_autocmd({ "BufReadPost", "BufNewFile" }, {
+    group = vim.api.nvim_create_augroup("kifanga-ts-context", { clear = true }),
+    once = true,
+    callback = function()
+        vim.schedule(function()
+            vim.cmd.packadd("nvim-treesitter-context")
+            require("treesitter-context").setup({
+                enable = true,
+                max_lines = 1,
+                min_window_height = 0,
+                line_numbers = true,
+                multiline_threshold = 20,
+                trim_scope = "outer",
+                mode = "cursor",
+                separator = nil,
+                zindex = 20,
+            })
+        end)
+    end,
 })

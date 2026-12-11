@@ -1,48 +1,24 @@
-vim.pack.add({
-    {
-        src = "https://github.com/plasticboy/vim-markdown",
-        name = "vim-markdown",
-    },
-    {
-        src = "https://github.com/iamcco/markdown-preview.nvim",
-        name = "markdown-preview.nvim",
-    },
-    {
-        src = "https://github.com/preservim/vim-pencil",
-        name = "vim-pencil",
-    },
-})
+local md_loaded = false
 
--- Setup autocmd to configure vim-markdown for markdown files
 vim.api.nvim_create_autocmd("FileType", {
-    group = vim.api.nvim_create_augroup("kifanga-vim-markdown-setup", { clear = true }),
+    group = vim.api.nvim_create_augroup("kifanga-markdown-setup", { clear = true }),
     pattern = "markdown",
-    callback = function()
-        vim.g.vim_markdown_folding_disabled = 1
-        vim.g.vim_markdown_conceal = 0
-        vim.g.vim_markdown_strikethrough = 1
-    end,
-})
-
--- Setup autocmd to configure markdown-preview for markdown files
-vim.api.nvim_create_autocmd("FileType", {
-    group = vim.api.nvim_create_augroup("kifanga-markdown-preview-setup", { clear = true }),
-    pattern = "markdown",
-    callback = function()
-        vim.g.mkdp_filetypes = { "markdown" }
+    callback = function(args)
+        if not md_loaded then
+            md_loaded = true
+            vim.g.vim_markdown_folding_disabled = 1
+            vim.g.vim_markdown_conceal = 0
+            vim.g.vim_markdown_strikethrough = 1
+            vim.g.mkdp_filetypes = { "markdown" }
+            vim.cmd.packadd("vim-markdown")
+            vim.cmd.packadd("vim-pencil")
+            vim.cmd.packadd("markdown-preview.nvim")
+        end
 
         vim.keymap.set("n", "<leader>vp", "<Cmd>MarkdownPreviewToggle<CR>", {
             desc = "Toggle Markdown Preview",
-            buffer = true,
+            buffer = args.buf,
         })
-    end,
-})
-
--- Setup autocmd to configure vim-pencil for markdown files
-vim.api.nvim_create_autocmd("FileType", {
-    group = vim.api.nvim_create_augroup("kifanga-vim-pencil-setup", { clear = true }),
-    pattern = "markdown",
-    callback = function()
         vim.cmd("PencilSoft")
     end,
 })

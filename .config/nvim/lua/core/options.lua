@@ -109,11 +109,12 @@ opt.wildmenu = true
 -- Wildmode completion behavior
 opt.wildmode = "longest:full,full"
 
--- Show matching brackets
-opt.showmatch = true
+-- Matching brackets are already highlighted instantaneously by builtin matchparen;
+-- disable showmatch to avoid a 200ms cursor-jump stall on every closing bracket in Insert mode
+opt.showmatch = false
 
--- Time in tenths of a second to show the match
-opt.matchtime = 2
+-- Preserve filetype, highlighting, and buffer-local options across session restores
+opt.sessionoptions = "blank,buffers,curdir,folds,help,tabpages,winsize,winpos,terminal,localoptions"
 
 -- Disable error bells
 opt.errorbells = false
@@ -140,6 +141,16 @@ opt.splitright = true
 vim.g.loaded_netrw = 1
 vim.g.loaded_netrwPlugin = 1
 vim.g.loaded_nvim_dir_plugin = 1
+
+-- Disable unused builtin runtime plugins and remote providers for faster startup
+vim.g.loaded_gzip = 1
+vim.g.loaded_tarPlugin = 1
+vim.g.loaded_tutor_mode_plugin = 1
+vim.g.loaded_2html_plugin = 1
+vim.g.loaded_perl_provider = 0
+vim.g.loaded_ruby_provider = 0
+vim.g.loaded_python3_provider = 0
+vim.g.loaded_node_provider = 0
 
 -- Enable Neovim's native ui2 (non-blocking messages, cmdline highlighting, buffer pager)
 require("vim._core.ui2").enable({})

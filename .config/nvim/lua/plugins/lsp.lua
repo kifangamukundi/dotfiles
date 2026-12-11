@@ -1,9 +1,26 @@
-vim.pack.add({
-    { src = "https://github.com/mason-org/mason.nvim", name = "mason.nvim" },
-    { src = "https://github.com/mason-org/mason-lspconfig.nvim", name = "mason-lspconfig.nvim" },
-    { src = "https://github.com/WhoIsSethDaniel/mason-tool-installer.nvim", name = "mason-tool-installer.nvim" },
-    { src = "https://github.com/neovim/nvim-lspconfig", name = "nvim-lspconfig" },
-})
+-- Prepend Mason bin dir directly to PATH so LSP binaries work without loading Mason at startup
+local mason_bin = vim.fn.stdpath("data") .. "/mason/bin"
+if not (vim.env.PATH or ""):find(mason_bin, 1, true) then
+    vim.env.PATH = mason_bin .. ":" .. (vim.env.PATH or "")
+end
+
+local servers = {
+    "bashls",
+    "biome",
+    "clangd",
+    "cssls",
+    "gopls",
+    "html",
+    "jsonls",
+    "lua_ls",
+    "marksman",
+    "pyright",
+    "rust_analyzer",
+    "stylua",
+    "svelte",
+    "tailwindcss",
+    "ts_ls",
+}
 
 -- Centralized LSP Attach logic
 vim.api.nvim_create_autocmd("LspAttach", {
@@ -59,95 +76,141 @@ vim.api.nvim_create_autocmd("LspAttach", {
     end,
 })
 
--- Centralized Auto-format on Save
+-- Native Auto-format on Save (with gopls organizeImports, dedicated formatter preference, and 500ms cap)
 vim.api.nvim_create_autocmd("BufWritePre", {
     group = vim.api.nvim_create_augroup("kifanga-lsp-format", { clear = true }),
     callback = function(args)
-        -- Prefer null-ls for formatting if it's available for the current buffer
         local clients = vim.lsp.get_clients({ bufnr = args.buf })
-        local has_null_ls = false
+        if #clients == 0 then return end
+
+        local has_stylua, has_biome, has_formatter = false, false, false
         for _, client in ipairs(clients) do
-            if client.name == "null-ls" then
-                has_null_ls = true
-                break
+            if client.name == "stylua" then has_stylua = true end
+            if client.name == "biome" then has_biome = true end
+            if client:supports_method(vim.lsp.protocol.Methods.textDocument_formatting) then
+                has_formatter = true
+            end
+            if client.name == "gopls" and client:supports_method(vim.lsp.protocol.Methods.textDocument_codeAction) then
+                local params = vim.lsp.util.make_range_params(0, client.offset_encoding)
+                params.context = { only = { "source.organizeImports" }, diagnostics = {} }
+                local resp = client:request_sync(vim.lsp.protocol.Methods.textDocument_codeAction, params, 500, args.buf)
+                for _, action in ipairs((resp and resp.result) or {}) do
+                    if action.edit then
+                        vim.lsp.util.apply_workspace_edit(action.edit, client.offset_encoding)
+                    end
+                end
             end
         end
+
+        if not has_formatter then return end
 
         vim.lsp.buf.format({
             bufnr = args.buf,
             async = false,
+            timeout_ms = 500,
             filter = function(client)
-                if has_null_ls then
-                    return client.name == "null-ls"
-                end
-                return client.name ~= "ts_ls" -- Always skip ts_ls formatting as it can be slow and redundant
+                if has_stylua then return client.name == "stylua" end
+                if has_biome then return client.name == "biome" end
+                return client.name ~= "ts_ls"
             end,
         })
     end,
 })
 
--- Native vim.lsp.config overrides (merged with nvim-lspconfig defaults + blink.cmp capabilities)
-vim.lsp.config("ts_ls", {
-    settings = {
-        typescript = {
-            tsserver = {
-                maxTsServerMemory = 4096,
+-- Lazy native LSP setup: loads lspconfig defs + blink capabilities only when a buffer is opened
+vim.api.nvim_create_autocmd({ "BufReadPre", "BufNewFile", "FileType" }, {
+    group = vim.api.nvim_create_augroup("kifanga-lsp-enable", { clear = true }),
+    once = true,
+    callback = function()
+        vim.cmd.packadd("nvim-lspconfig")
+        vim.cmd.packadd("blink.cmp")
+
+        vim.lsp.config("ts_ls", {
+            settings = {
+                typescript = {
+                    tsserver = {
+                        maxTsServerMemory = 4096,
+                    },
+                },
             },
-        },
-    },
+        })
+
+        vim.lsp.config("lua_ls", {
+            settings = {
+                Lua = {
+                    completion = { callSnippet = "Replace" },
+                    diagnostics = { disable = { "missing-fields" } },
+                },
+            },
+        })
+
+        vim.lsp.config("tailwindcss", {
+            filetypes = {
+                "html",
+                "css",
+                "scss",
+                "javascript",
+                "javascriptreact",
+                "typescript",
+                "typescriptreact",
+                "svelte",
+            },
+        })
+
+        vim.lsp.enable(servers)
+
+        vim.diagnostic.config({
+            severity_sort = true,
+            float = { border = "rounded", source = "if_many" },
+            underline = { severity = { min = vim.diagnostic.severity.WARN } },
+            signs = {
+                text = {
+                    [vim.diagnostic.severity.ERROR] = "E ", [vim.diagnostic.severity.WARN] = "W ",
+                    [vim.diagnostic.severity.INFO] = "I ", [vim.diagnostic.severity.HINT] = "H ",
+                },
+            },
+            virtual_text = { source = "if_many", spacing = 4, prefix = "●" },
+        })
+    end,
 })
 
-vim.lsp.config("lua_ls", {
-    settings = {
-        Lua = {
-            completion = { callSnippet = "Replace" },
-            diagnostics = { disable = { "missing-fields" } },
-        },
-    },
-})
+-- Lazy Mason loader: 0ms at startup; only loaded when explicitly managing packages
+local mason_loaded = false
+local mason_stubs = { "Mason", "MasonUpdate", "MasonLog", "LspInstall", "MasonSync" }
 
-local ensure_installed = {
-    "gopls",
-    "rust_analyzer",
-    "clangd",
-    "pyright",
-    "biome",
-    "ts_ls",
-    "lua_ls",
-    "html",
-    "cssls",
-    "tailwindcss",
-    "svelte",
-    "marksman",
-    "jsonls",
-    "bashls",
-}
+local function load_mason(sync_tools)
+    if not mason_loaded then
+        mason_loaded = true
+        for _, cmd in ipairs(mason_stubs) do
+            pcall(vim.api.nvim_del_user_command, cmd)
+        end
+        vim.cmd.packadd("mason.nvim")
+        vim.cmd.packadd("mason-lspconfig.nvim")
+        vim.cmd.packadd("mason-tool-installer.nvim")
+        require("mason").setup({})
+        require("mason-lspconfig").setup({
+            ensure_installed = servers,
+            automatic_enable = false,
+        })
+    end
+    if sync_tools then
+        require("mason-tool-installer").setup({
+            ensure_installed = { "biome", "stylua" },
+        })
+        vim.cmd("MasonToolsInstall")
+    end
+end
 
-require("mason").setup({})
-require("mason-lspconfig").setup({
-    ensure_installed = ensure_installed,
-    automatic_enable = true,
-})
-
-vim.defer_fn(function()
-    require("mason-tool-installer").setup({
-        ensure_installed = { "biome", "stylua", "goimports" },
-    })
-end, 100)
-
--- DIAGNOSTICS CONFIG (Lightweight)
-vim.diagnostic.config({
-    severity_sort = true,
-    float = { border = "rounded", source = "if_many" },
-    underline = { severity = { min = vim.diagnostic.severity.WARN } },
-    signs = {
-        text = {
-            [vim.diagnostic.severity.ERROR] = "E ", [vim.diagnostic.severity.WARN] = "W ",
-            [vim.diagnostic.severity.INFO] = "I ", [vim.diagnostic.severity.HINT] = "H ",
-        },
-    },
-    virtual_text = { source = "if_many", spacing = 4, prefix = "●" },
-})
+for _, cmd in ipairs(mason_stubs) do
+    vim.api.nvim_create_user_command(cmd, function(opts)
+        if cmd == "MasonSync" then
+            load_mason(true)
+            return
+        end
+        load_mason(false)
+        vim.cmd(cmd .. (opts.args ~= "" and (" " .. opts.args) or ""))
+    end, { nargs = "*", desc = "Lazy-load Mason and run :" .. cmd })
+end
 
 
 

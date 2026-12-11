@@ -1,15 +1,10 @@
-vim.pack.add({
-    {
-        src = "https://github.com/ibhagwan/fzf-lua",
-        name = "fzf-lua",
-    },
-})
-
--- Load-on-demand wrapper
+-- Load-on-demand wrapper (0ms at startup)
 local function fzf_call(fn_name, ...)
-    local fzf = require("fzf-lua")
     if not _G._fzf_lua_setup_done then
+        vim.cmd.packadd("fzf-lua")
+        local fzf = require("fzf-lua")
         fzf.setup({
+            defaults = { file_icons = false },
             winopts = {
                 height = 0.85,
                 width = 0.80,
@@ -41,6 +36,7 @@ local function fzf_call(fn_name, ...)
         fzf.register_ui_select()
         _G._fzf_lua_setup_done = true
     end
+    local fzf = require("fzf-lua")
     if type(fzf[fn_name]) == "function" then
         fzf[fn_name](...)
     end
