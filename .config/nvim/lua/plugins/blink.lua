@@ -1,5 +1,5 @@
 vim.pack.add({
-    { src = "https://github.com/saghen/blink.cmp", name = "blink.cmp", version = 'v1.7.0' },
+    { src = "https://github.com/saghen/blink.cmp", name = "blink.cmp", version = 'v1.10.2' },
     { src = "https://github.com/rafamadriz/friendly-snippets", name = "friendly-snippets" },
     { src = "https://github.com/folke/lazydev.nvim", name = "lazydev.nvim" },
 })
